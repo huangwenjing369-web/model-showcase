@@ -1,0 +1,4 @@
+interface:
+  display_name: "模型展示"
+  short_description: "在 Blender 视口中重演多鼠标建模过程，输出横版短视频"
+  default_prompt: "使用 $model-showcase 把我的 Blender 模型做成多鼠标建模过程动画，只输出带音效的横版 MP4。未指定时长时控制在 20 秒以内。"

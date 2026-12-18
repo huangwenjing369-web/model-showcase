@@ -1,0 +1,79 @@
+﻿<!doctype html><meta charset="utf-8"><title>模型展示 | Blender × Swarm Rebuild</title>
+<style>body{background:#262626;color:white;font:18px Arial}button{font:20px Arial;margin:12px;padding:9px}canvas{width:900px;background:#414141;display:block}iframe{position:absolute;left:-2800px;width:2560px;height:1494px}</style>
+<button>生成光标轨迹</button><output>就绪</output><canvas width="1920" height="1120"></canvas><iframe src="/chapter?1"></iframe>
+<script>
+let can=document.querySelector('canvas'),g=can.getContext('2d'),log=document.querySelector('output'),fra=document.querySelector('iframe'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function save(path,body){let r=await fetch('/'+path,{method:'POST',body});if(!r.ok)throw Error('save failed '+r.status)}
+async function main(){
+ let raw=await (await fetch('/coords.json')).json(),W=fra.contentWindow,d=W.document,script=d.createElement('script');script.src='/swarm.js';d.body.append(script);
+ for(let n=0;n<300&&!W.__swarmRebuild?.app?.model;n++)await wait(20);
+ let lib=W.__swarmRebuild,app=lib.app,e=app.engine,v=app.view;W.cancelAnimationFrame(app.raf);
+ let ac=new OfflineAudioContext(2,48000*15,48000),snd=new lib.debug.Sound();snd.on=true;snd.fakeNow=0;snd.init(ac);snd.intro();e.sfx=snd;e.tempo=1;
+ let agents=[];e.nextId=0;
+ for(let j=0;j<12;j++){let t=j/12*6.283;let c=e.makeCursor(1080+1300*Math.cos(t),696+850*Math.sin(t));c.sticky=true;agents.push(c)}
+ v.renderCursors({cursors:agents,vp:e.vp});
+ for(let c of agents){
+ let img=new Image(),svg=v.cursorEls.get(c.id).firstChild;
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 28 28">'+svg.innerHTML+'</svg>');await img.decode();c.img=img;
+ }
+ let face='杏桃 / Face',top='中分 · 发顶',coat='落肩短外套',band='薰衣草头梁',shoe='橙色软拖鞋',cup='耳罩外壳',ear='大雏菊 · 花心',pant='兔子印花 / 0',arm='蓬袖',stem='雏菊发带 · 花心';
+ let beats=[[1,[face]],[14,[face,coat]],[30,[pant,coat,face]],[43,[arm,pant,coat]],[56,[shoe,pant,arm]],[76,[shoe,coat,face]],[89,[top,face]],[112,['发尾 / 01',top,'发尾 / 05']],[135,['发尾 / 01','发尾 / 05',top]],[152,[top,face]],[171,[face]],[197,[face,coat]],[209,[coat,arm,'翻领']],[233,['滑块',coat,arm]],[249,[pant,coat]],[274,[shoe,pant]],[303,[pant,shoe,arm]],[320,[face,top,coat]],[334,[band,top]],[345,[cup,band]],[364,[ear,stem,cup]],[385,[cup,coat]],[403,['滑块',coat,cup]],[423,[cup,arm,pant]],[443,[top,shoe,coat]]];
+ function paired(name,j){if(!(j%2))return name;if(name==pant)return '兔子印花 / 1';if(name=='发尾 / 01')return '发尾 / 21';if(name=='发尾 / 05')return '发尾 / 17';if(name==stem)return name+'.003';return [cup,ear,arm,shoe].includes(name)?name+'.001':name}
+ let pi=Math.PI,cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+ function target(f,j,m){
+  let frame=raw[cl(f,1,504)];
+  if(frame.focus){
+   let B=frame.focus[(j>>1)%Math.min(5,frame.focus.length)],a=(j%2)*pi+.32*m+.64*(j>>1),r=j>7?.61:.44;
+   return {x:cl((B[0]+B[2])/2+r*(B[2]-B[0])*Math.cos(a),50,2500),y:cl((B[1]+B[3])/2+r*(B[3]-B[1])*Math.sin(a),75,1410),name:null,B}
+  }
+  let data=raw[cl(f,1,504)],names=beats.filter(t=>t[0]<=f).at(-1)[1],name=paired(names[(j>>1)%names.length],j),B=data[name]||data[face],r=j%2?1:-1;
+  let angle=pi*(.17+.26*((j>>1)%3)+.32*m+.05*j),u=.5+r*(.36+.1*Math.sin(angle)),z=.5+.38*Math.cos(angle);
+  if(j>7){u=.5+r*(.63+.22*Math.sin(m+j));z=.5+.57*Math.cos(m+j)}
+  if(name==face&&f>=172&&f<204){u=.5+r*(.22+.085*Math.sin(angle));z=.59+.095*Math.cos(angle)}
+  if(f>385&&f<418&&j<4){B=data[coat];u=.5+r*(.36*(1-cl((f-385)/25,0,1)));z=.28+.17*Math.sin((f-385)/30)}
+  return {x:cl(B[0]+(B[2]-B[0])*u,135,2010),y:cl(B[1]+(B[3]-B[1])*z,155,1295),name,B}
+ }
+ let click=[],rings=[],boxes=[];
+ for(let f=1;f<=504;f++){
+  snd.fakeNow=(f-1)/36;
+  if(f===12)snd.start();if(f===451)snd.finale();
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,1920,1120);g.scale(.75,1120/1494);
+  if([11,25,42,57,72,100,126,150,182,214,237,257,282,324,340,357,379,401].includes(f)){
+   let t=target(f,0,1),B=t.B;boxes.push({B,start:f,name:t.name});snd.place('rect',t.x,t.y,B[2]-B[0],B[3]-B[1],2560,1494,0)
+  }
+  for(let box of boxes){
+   let t=f-box.start;if(t>10)continue;
+   let [x,y,X,Y]=raw[f][box.name]||box.B;if(X-x<40||Y-y<35)continue;
+   g.save();g.globalAlpha=.76*Math.min(1,(11-t)/4);g.strokeStyle='#52aeff';g.lineWidth=2;g.fillStyle='white';
+   g.strokeRect(x,y,X-x,Y-y);for(let a of [x,X])for(let b of [y,Y]){g.fillRect(a-5,b-5,10,10);g.strokeRect(a-5,b-5,10,10)}
+   g.restore()
+  }
+  for(let j=0;j<agents.length;j++){
+   let c=agents[j];if(!c.anim||c.done){
+    let dur=f===1?10+j:9+((j*5+f)%13),m=(c.m||0)+1;c.m=m;
+    let p=target(f+dur,j,m);
+    if(f>425+j*2){let a=(j+.4)*pi/6;p={x:1100+1750*Math.cos(a),y:710+1220*Math.sin(a)};dur=28}
+    let dist=Math.hypot(p.x-c.x,p.y-c.y),speed=cl(.12+Math.sqrt(dist)*.021,.14,.9)*36/dur;
+    c.anim=e.moveTo(c,p,{speed,drag:j%3===0,bend:Math.sin(m+j)*.19});c.anim.next();c.done=false;c.dest=p;c.press=0
+   }
+   let x=c.x,y=c.y;c.done=c.anim.next(1/36).done;
+   if(c.done&&f<425&&j<8){
+     c.press=1;rings.push({x:c.x,y:c.y,start:f,color:c.color});
+     if(j<3){snd.press(c.x,2560);if(j===0)snd.snap(c.x,2560)}
+   }
+   c.angle=.67*c.angle+.33*cl((c.x-x)*.7+(c.y-y)*.28,-43,50)
+  }
+  for(let p of rings){let age=f-p.start;if(age>8)continue;g.globalAlpha=(1-age/8)*.85;g.lineWidth=3;g.strokeStyle=p.color;g.beginPath();g.arc(p.x,p.y,6+age*3,0,2*pi);g.stroke()}
+  for(let c of agents){
+   g.save();g.globalAlpha=cl((467-f)/21,0,1);g.translate(c.x,c.y);g.rotate(c.angle*pi/180);let scale=1.83*(1-.12*c.press);g.scale(scale,scale);g.shadowBlur=4;g.shadowColor='#0009';g.shadowOffsetY=2;g.drawImage(c.img,-5,-3.5,28,28);g.restore()
+  }
+  if(f<=469)await save('c'+String(f).padStart(4,'0')+'.png',await new Promise(r=>can.toBlob(r)));
+  if(f%15===0)log.textContent='正在绘制 '+f+' / 504'
+ }
+ let buf=await ac.startRendering(),audio=new Int16Array(2*buf.length);
+ for(let j=0;j<2;j++){let ch=buf.getChannelData(j);for(let i=0;i<ch.length;i++)audio[2*i+j]=cl(ch[i]*32767,-32767,32767)}
+ await save('fx.pcm',audio);lib.stop(false);log.textContent='完成 · 504 帧 · 12 个光标 · 立体声'
+}
+document.querySelector('button').onclick=async function(){this.disabled=true;try{await main()}catch(err){log.textContent=String(err)+' '+err.stack}}
+</script>
+
